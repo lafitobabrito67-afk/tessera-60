@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TESSERA 60 — кастомная механическая клавиатура 60%</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307080a'/%3E%3Crect x='5' y='5' width='22' height='22' rx='5' fill='none' stroke='%23c8ff3d' stroke-width='2.4'/%3E%3Cpath d='M10 11h12M16 11v10' stroke='%23c8ff3d' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E" />
+<meta name="description" content="TESSERA 60 — кастомная механическая клавиатура формата 60% в фрезерованном алюминии: gasket-mount, хот-своп, энкодер и RGB-подложка." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ink: '#07080a',
+          panel: '#0d0f14',
+          lime: '#c8ff3d',
+          ice: '#5fe3ff',
+          ember: '#ff7a3d',
+        },
+        fontFamily: {
+          display: ['Unbounded', 'system-ui', 'sans-serif'],
+          sans: ['Manrope', 'system-ui', 'sans-serif'],
+          mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        },
+        boxShadow: {
+          glow: '0 0 60px -12px rgba(200,255,61,0.45)',
+        },
+      },
+    },
+  };
+</script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<style>
+  html { background: #07080a; }
+  body {
+    background: #07080a;
+    color: #e8eaef;
+    font-family: 'Manrope', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  ::selection { background: #c8ff3d; color: #07080a; }
+
+  /* тонкая сетка на фоне hero */
+  .grid-bg {
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px);
+    background-size: 72px 72px;
+    -webkit-mask-image: radial-gradient(ellipse 75% 65% at 55% 42%, #000 25%, transparent 78%);
+    mask-image: radial-gradient(ellipse 75% 65% at 55% 42%, #000 25%, transparent 78%);
+  }
+  .noise::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 60;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  }
+
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: rgba(232,234,239,0.5);
+  }
+
+  /* появление при скролле */
+  .reveal {
+    opacity: 0;
+    transform: translateY(22px);
+    transition: opacity 0.8s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .reveal.in { opacity: 1; transform: none; }
+
+  /* бегущая строка */
+  .marquee { overflow: hidden; -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent); }
+  .marquee__track { display: flex; width: max-content; animation: marquee 38s linear infinite; }
+  .marquee:hover .marquee__track { animation-play-state: paused; }
+  @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+  @keyframes pulse-dot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
+  .dot-live { animation: pulse-dot 1.8s ease-in-out infinite; }
+
+  @keyframes drift { 0%, 100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-14px,0); } }
+
+  .card-hover { transition: border-color 0.35s ease, background-color 0.35s ease, transform 0.35s ease; }
+  .card-hover:hover { border-color: rgba(200,255,61,0.32); background-color: rgba(255,255,255,0.035); transform: translateY(-2px); }
+
+  .btn-primary {
+    background: #c8ff3d; color: #07080a;
+    transition: transform 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+  }
+  .btn-primary:hover { background: #d6ff62; box-shadow: 0 0 46px -8px rgba(200,255,61,0.55); transform: translateY(-1px); }
+  .btn-ghost { transition: border-color 0.25s ease, background-color 0.25s ease; }
+  .btn-ghost:hover { border-color: rgba(255,255,255,0.35); background: rgba(255,255,255,0.04); }
+
+  .swatch { transition: border-color 0.3s ease, background-color 0.3s ease, transform 0.3s ease; }
+  .swatch[aria-pressed="true"] { border-color: rgba(200,255,61,0.7); background: rgba(200,255,61,0.06); }
+  .swatch:hover { transform: translateY(-2px); }
+
+  #stage { touch-action: pan-y; min-height: 450px; width: 100%; z-index: 10; }
+  #stage canvas { display: block; width: 100% !important; height: 100% !important; outline: none; }
+
+  /* прелоадер */
+  body.is-loading { overflow: hidden; }
+  #preloader { transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0.7s; }
+  #preloader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
+  #preloader-bar { box-shadow: 0 0 16px rgba(200,255,61,0.75); transition: width 0.16s linear; }
+
+  /* параллакс фоновой сетки */
+  .grid-bg { will-change: transform; }
+
+  /* spotlight-свечение границ карточек характеристик */
+  .spotlight { position: relative; }
+  .spotlight::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(200,255,61,0.65), rgba(95,227,255,0.22) 38%, transparent 68%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+  }
+  .spotlight:hover::before { opacity: 1; }
+  .spotlight::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(200,255,61,0.075), transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+  }
+  .spotlight:hover::after { opacity: 1; }
+
+  .modal-open { overflow: hidden; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marquee__track { animation: none; }
+    .reveal { opacity: 1; transform: none; transition: none; }
+  }
+</style>
+</head>
+
+<body class="noise antialiased is-loading">
+
+<!-- ============================== PRELOADER ============================== -->
+<div id="preloader" class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-ink" role="status" aria-live="polite" aria-label="Загрузка сцены TESSERA 60">
+  <div class="flex items-center gap-3">
+    <span class="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/[0.03]">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="13" height="13" rx="3" stroke="#c8ff3d" stroke-width="1.4"/>
+        <path d="M5 5.5h6M8 5.5V11" stroke="#c8ff3d" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+    </span>
+    <span class="font-display text-sm font-semibold tracking-[0.22em] text-white">TESSERA<span class="ml-1.5 text-lime">60</span></span>
+  </div>
+
+  <div class="mt-8 h-[2px] w-56 overflow-hidden rounded-full bg-white/10">
+    <div id="preloader-bar" class="h-full w-0 rounded-full bg-lime"></div>
+  </div>
+
+  <div class="mt-3.5 flex w-56 items-center justify-between font-mono text-[10px] uppercase tracking-[0.24em] text-white/40">
+    <span>Сборка сцены</span>
+    <span id="preloader-pct" class="text-white/80">0%</span>
+  </div>
+</div>
+
+<!-- ============================== NAV ============================== -->
+<header class="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-ink/70 backdrop-blur-xl">
+  <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
+    <a href="#top" class="group flex items-center gap-3">
+      <span class="relative flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/[0.03]">
+        <span class="absolute inset-0 rounded-lg bg-lime/20 blur-md opacity-0 transition-opacity group-hover:opacity-100"></span>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="13" height="13" rx="3" stroke="#c8ff3d" stroke-width="1.4"/>
+          <path d="M5 5.5h6M8 5.5V11" stroke="#c8ff3d" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="font-display text-sm font-semibold tracking-[0.22em] text-white">TESSERA<span class="ml-1.5 text-lime">60</span></span>
+    </a>
+
+    <nav class="hidden items-center gap-8 font-mono text-[11px] uppercase tracking-[0.22em] text-white/55 md:flex">
+      <a href="#specs" class="transition-colors hover:text-white">Инженерия</a>
+      <a href="#colorways" class="transition-colors hover:text-white">Расцветки</a>
+      <a href="#sound" class="transition-colors hover:text-white">Характер</a>
+      <a href="#preorder" class="transition-colors hover:text-white">Предзаказ</a>
+    </nav>
+
+    <a href="#preorder" data-open-preorder class="btn-primary hidden rounded-full px-5 py-2 text-[13px] font-bold tracking-tight sm:inline-flex">
+      Забронировать
+    </a>
+  </div>
+</header>
+
+<main id="top" class="relative">
+
+<!-- ============================== HERO ============================== -->
+<section id="hero" class="relative overflow-hidden pt-16">
+  <!-- фон -->
+  <div class="pointer-events-none absolute inset-0 grid-bg"></div>
+  <div class="pointer-events-none absolute -left-40 top-10 h-[420px] w-[420px] rounded-full bg-lime/[0.07] blur-[130px]"></div>
+  <div class="pointer-events-none absolute right-[-10%] top-[30%] h-[480px] w-[480px] rounded-full bg-ice/[0.08] blur-[140px]"></div>
+
+  <div class="relative mx-auto grid max-w-7xl items-center gap-6 px-6 lg:min-h-[calc(100vh-4rem)] lg:grid-cols-12 lg:gap-4">
+
+    <!-- текст -->
+    <div class="relative z-10 order-2 pb-14 lg:order-1 lg:col-span-5 lg:pb-0">
+      <div class="mb-7 inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.03] px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.2em] text-white/70">
+        <span class="dot-live inline-block h-1.5 w-1.5 rounded-full bg-lime"></span>
+        Founders Edition · 500 шт.
+      </div>
+
+      <h1 class="font-display text-[38px] font-semibold leading-[1.06] tracking-[-0.02em] text-white sm:text-5xl xl:text-[56px]">
+        Механика,<br />
+        доведённая<br />
+        до <span class="relative inline-block text-lime">звука<svg class="absolute -bottom-2 left-0 w-full" height="8" viewBox="0 0 200 8" preserveAspectRatio="none" aria-hidden="true"><path d="M2 5 C 50 1, 150 9, 198 3" stroke="#c8ff3d" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.6"/></svg></span>.
+      </h1>
+
+      <p class="mt-7 max-w-md text-[15px] leading-relaxed text-white/60 sm:text-base">
+        <span class="font-semibold text-white/85">TESSERA 60</span> — кастомная клавиатура формата 60% в цельном фрезерованном алюминии. Gasket-монтаж, горячий хот-своп и RGB-подложка, которая дышит в зазорах между клавиш.
+      </p>
+
+      <div class="mt-9 flex flex-wrap items-center gap-3.5">
+        <a href="#preorder" data-open-preorder class="btn-primary inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-bold">
+          Оформить предзаказ
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <a href="#specs" class="btn-ghost inline-flex items-center gap-2 rounded-full border border-white/15 px-7 py-3.5 text-sm font-semibold text-white/85">
+          Смотреть спецификации
+        </a>
+      </div>
+
+      <dl class="mt-12 grid max-w-md grid-cols-3 gap-6 border-t border-white/[0.08] pt-6">
+        <div>
+          <dt class="eyebrow">Формат</dt>
+          <dd class="mt-1.5 whitespace-nowrap font-display text-base font-medium text-white sm:text-xl">60%</dd>
+        </div>
+        <div>
+          <dt class="eyebrow">Клавиши</dt>
+          <dd class="mt-1.5 whitespace-nowrap font-display text-base font-medium text-white sm:text-xl">61 клавиша</dd>
+        </div>
+        <div>
+          <dt class="eyebrow">Опрос</dt>
+          <dd class="mt-1.5 whitespace-nowrap font-display text-base font-medium text-white sm:text-xl">8000 Гц</dd>
+        </div>
+      </dl>
+    </div>
+
+    <!-- 3D-сцена -->
+    <div class="relative order-1 lg:order-2 lg:col-span-7">
+      <div class="relative h-[360px] w-full sm:h-[460px] lg:h-[660px]">
+        <div id="stage" class="absolute inset-0" aria-label="Интерактивная 3D-модель клавиатуры TESSERA 60"></div>
+
+        <!-- панель управления: подсказка + тест звука, снизу справа -->
+        <div class="pointer-events-auto absolute bottom-3 right-3 z-20 flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-ink/60 p-1.5 pl-3 shadow-[0_16px_50px_-12px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:bottom-5 sm:right-5 sm:gap-3 sm:pl-4">
+          <div class="pointer-events-none inline-flex items-center gap-2 whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.1em] text-white/50 sm:gap-2.5 sm:text-[10px] sm:tracking-[0.18em]">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="shrink-0"><rect x="4" y="1.5" width="8" height="13" rx="4" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.5v2.5" stroke="#c8ff3d" stroke-width="1.4" stroke-linecap="round"/></svg>
+            Двигай курсором или печатай
+          </div>
+          <span class="h-5 w-px bg-white/10" aria-hidden="true"></span>
+          <button id="sound-test" class="inline-flex items-center gap-2 rounded-xl border border-lime/25 bg-lime/[0.08] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.1em] text-lime transition-colors hover:border-lime/60 hover:bg-lime/15 hover:text-lime sm:px-3.5 sm:text-[10px] sm:tracking-[0.18em]">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="shrink-0"><path d="M2.5 6v4M5.5 4.2v7.6M8.5 2.8v10.4M11.5 5v6M14 6.6v2.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            Тест звука
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== TICKER ============================== -->
+<section class="relative border-y border-white/[0.07] bg-white/[0.015] py-4">
+  <div class="marquee">
+    <div class="marquee__track font-mono text-[11px] uppercase tracking-[0.3em] text-white/40">
+      <div class="flex shrink-0 items-center">
+        <span class="px-6">CNC 6063 aluminum</span><span class="text-lime">✦</span>
+        <span class="px-6">Gasket-mount</span><span class="text-lime">✦</span>
+        <span class="px-6">Hot-swap 5-pin</span><span class="text-lime">✦</span>
+        <span class="px-6">QMK / VIA</span><span class="text-lime">✦</span>
+        <span class="px-6">PBT double-shot</span><span class="text-lime">✦</span>
+        <span class="px-6">USB-C 8000 Hz</span><span class="text-lime">✦</span>
+        <span class="px-6">Rotary encoder</span><span class="text-lime">✦</span>
+        <span class="px-6">Per-key RGB</span><span class="text-lime">✦</span>
+      </div>
+      <div class="flex shrink-0 items-center" aria-hidden="true">
+        <span class="px-6">CNC 6063 aluminum</span><span class="text-lime">✦</span>
+        <span class="px-6">Gasket-mount</span><span class="text-lime">✦</span>
+        <span class="px-6">Hot-swap 5-pin</span><span class="text-lime">✦</span>
+        <span class="px-6">QMK / VIA</span><span class="text-lime">✦</span>
+        <span class="px-6">PBT double-shot</span><span class="text-lime">✦</span>
+        <span class="px-6">USB-C 8000 Hz</span><span class="text-lime">✦</span>
+        <span class="px-6">Rotary encoder</span><span class="text-lime">✦</span>
+        <span class="px-6">Per-key RGB</span><span class="text-lime">✦</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== SPECS ============================== -->
+<section id="specs" class="relative scroll-mt-20 py-24 lg:py-32">
+  <div class="mx-auto max-w-7xl px-6">
+    <div class="reveal grid gap-8 lg:grid-cols-12 lg:items-end">
+      <div class="lg:col-span-7">
+        <p class="eyebrow">// 01 — Инженерия</p>
+        <h2 class="mt-4 font-display text-3xl font-semibold leading-[1.12] tracking-[-0.02em] text-white sm:text-4xl lg:text-[42px]">
+          Собрана из деталей,<br class="hidden sm:block" /> которые чувствуешь.
+        </h2>
+      </div>
+      <p class="max-w-md text-[15px] leading-relaxed text-white/55 lg:col-span-5 lg:justify-self-end">
+        Никакого пластикового ширпотреба. Только металл, точная геометрия и электроника, которую можно перенастроить под себя за один вечер.
+      </p>
+    </div>
+
+    <div class="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <!-- 1 -->
+      <article class="reveal card-hover spotlight rounded-2xl border border-white/[0.07] bg-white/[0.02] p-6">
+        <div class="flex items-start justify-between">
+          <div class="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03]">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5v-7Z" stroke="#c8ff3d" stroke-width="1.4" stroke-linejoin="round"/><path d="M3 6.5 10 10l7-3.5M10 10v7" stroke="#c8ff3d" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          </div>
+          <span class="font-mono text-[10px] tracking-[0.2em] text-white/30">01</span>
+        </div>
+        <h3 class="mt-6 font-display text-lg font-medium text-white">CNC-корпус 6063</h3>
+        <p class="mt-2.5 text-sm leading-relaxed text-white/55">Цельный алюминиевый блок с допуском ±0,02 мм. Скошенные грани, глубокое анодирование и приятная прохлада в ладони.</p>
+        <p class="mt-5 font-mono text-[10px] uppercase tracking-[0.22em] text-lime/80">1.9 кг · bead-blasted</p>
+      </article>
+      <!-- 2 -->
+      <article class="reveal card-hover spotlight rounded-2xl border border-white/[0.07] bg-white/[0.02] p-6" style="transition-delay:60ms">
+        <div class="flex items-start justify-between">
+          <div class="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03]">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="4" width="14" height="3.2" rx="1.2" stroke="#c8ff3d" stroke-width="1.4"/><rect x="3" y="12.8" width="14" height="3.2" rx="1.2" stroke="#c8ff3d" stroke-width="1.4"/><path d="M6 7.2v1.2M14 7.2v1.2M6 11.6v1.2M14 11.6v1.2" stroke="#c8ff3d" stroke-width="1.4" stroke-linecap="round" opacity="0.55"/></svg>
+          </div>
+          <span class="font-mono text-[10px] tracking-[0.2em] text-white/30">02</span>
+        </div>
+        <h3 class="mt-6 font-display text-lg font-medium text-white">Gasket-mount</h3>
+        <p class="mt-2.5 text-sm leading-relaxed text-white/55">Плата подвешена на силиконовых прокладках между верхней и нижней частью корпуса: мягкий ход и глубокий, «мармеладный» звук без звона.</p>
+        <p class="mt-5 font-mono text-[10px] uppercase tracking-[0.22em] text-lime/80">FR4 plate · 1.5 mm</p>
+      </article>
+      <!-- 3 -->
+      <article class="reveal card-hover spotlight rounded-2xl border border-white/[0.07] bg-white/[0.02] p-6" style="transition-delay:120ms">
+        <div class="flex items-start justify-between">
+          <div class="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03]">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2.2" stroke="#c8ff3d" stroke-width="1.4"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3" stroke="#c8ff3d" stroke-width="1.4" stroke-linecap="round"/><circle cx="10" cy="10" r="1.8" fill="#c8ff3d"/></svg>
+          </div>
+          <span class="font-mono text-[10px] tracking-[0.2em] text-white/30">03</span>
+        </div>
+        <h3 class="mt-6 font-display text-lg font-medium text-white">Хот-своп 5-pin</h3>
+        <p class="mt-2.5 text-sm leading-relaxed text-white/55">Меняй свитчи без паяльника. Подойдут любые 3- и 5-контактные: линейные, тактильные, клики — под настроение и звук.</p>
+        <p class="mt-5 font-mono text-[10px] uppercase tracking-[0.22em] text-lime/80">South-facing · RGB</p>
+      </article>
+      <!-- 4 -->
+      <article class="reveal card-hover spotlight rounded-2xl border border-white/[0.07] bg-white/[0.02] p-6">
+        <div class="flex items-start justify-between">
+          <div class="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03]">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7" stroke="#c8ff3d" stroke-width="1.4"/><circle cx="10" cy="10" r="3.2" stroke="#c8ff3d" stroke-width="1.4"/><path d="M10 3v2.4M10 14.6V17M3 10h2.4M14.6 10H17" stroke="#c8ff3d" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </div>
+          <span class="font-mono text-[10px] tracking-[0.2em] text-white/30">04</span>
+        </div>
+        <h3 class="mt-6 font-display text-lg font-medium text-white">Энкодер громкости</h3>
+        <p class="mt-2.5 text-sm leading-relaxed text-white/55">Алюминиевая крутилка с накаткой и светящимся кольцом. Громкость, скролл, зум или переключение слоёв — назначается в VIA.</p>
+        <p class="mt-5 font-mono text-[10px] uppercase tracking-[0.22em] text-lime/80">Knurled · 30 detents</p>
+      </article>
+      <!-- 5 -->
+      <article class="reveal card-hover spotlight rounded-2xl border border-white/[0.07] bg-white/[0.02] p-6" style="transition-delay:60ms">
+        <div class="flex items-start justify-between">
+          <div class="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03]">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m6.5 6.5-4 3.5 4 3.5M13.5 6.5l4 3.5-4 3.5M11.5 4l-3 12" stroke="#c8ff3d" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <span class="font-mono text-[10px] tracking-[0.2em] text-white/30">05</span>
+        </div>
+        <h3 class="mt-6 font-display text-lg font-medium text-white">QMK / VIA из коробки</h3>
+        <p class="mt-2.5 text-sm leading-relaxed text-white/55">Открытая прошивка и веб-конфигуратор: раскладки, макросы, слои и подсветка — в пару кликов, без установки драйверов.</p>
+        <p class="mt-5 font-mono text-[10px] uppercase tracking-[0.22em] text-lime/80">Open source · USB-C</p>
+      </article>
+      <!-- 6 -->
+      <article class="reveal card-hover spotlight rounded-2xl border border-white/[0.07] bg-white/[0.02] p-6" style="transition-delay:120ms">
+        <div class="flex items-start justify-between">
+          <div class="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03]">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5c.7 2.6 2.4 4 4.8 4.3.4 5.4-1.8 8.9-4.8 10.7-3-1.8-5.2-5.3-4.8-10.7C7.6 6.5 9.3 5.1 10 2.5Z" stroke="#c8ff3d" stroke-width="1.4" stroke-linejoin="round"/><path d="M10 17v-5.5M7.6 9.8 10 11.5l2.4-1.7" stroke="#c8ff3d" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <span class="font-mono text-[10px] tracking-[0.2em] text-white/30">06</span>
+        </div>
+        <h3 class="mt-6 font-display text-lg font-medium text-white">RGB-подложка</h3>
+        <p class="mt-2.5 text-sm leading-relaxed text-white/55">Светящаяся плата под клавишами: 16,8 млн оттенков, плавные волны и подсветка, которую видно в зазорах между кейкапами.</p>
+        <p class="mt-5 font-mono text-[10px] uppercase tracking-[0.22em] text-lime/80">Per-key · 16.8M colors</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== COLORWAYS ============================== -->
+<section id="colorways" class="relative scroll-mt-20 border-y border-white/[0.06] bg-white/[0.012] py-24 lg:py-28">
+  <div class="mx-auto grid max-w-7xl gap-12 px-6 lg:grid-cols-12 lg:items-center">
+    <div class="reveal lg:col-span-5">
+      <p class="eyebrow">// 02 — Расцветки</p>
+      <h2 class="mt-4 font-display text-3xl font-semibold leading-[1.12] tracking-[-0.02em] text-white sm:text-4xl">
+        Три характера.<br />Один корпус.
+      </h2>
+      <p class="mt-5 max-w-md text-[15px] leading-relaxed text-white/55">
+        Выбери анодирование и палитру подсветки. Нажми на вариант — клавиатура в 3D-сцене перекрасится в реальном времени.
+      </p>
+      <p class="mt-6 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-white/35">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4" stroke="#c8ff3d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        3D-модель — в hero-блоке выше
+      </p>
+    </div>
+
+    <div class="reveal lg:col-span-7">
+      <div class="grid gap-4 sm:grid-cols-3" role="group" aria-label="Выбор расцветки">
+        <!-- obsidian -->
+        <button type="button" class="swatch group rounded-2xl border border-white/10 bg-white/[0.02] p-5 text-left" data-palette="obsidian" aria-pressed="true">
+          <span class="flex items-center gap-2">
+            <span class="h-7 w-7 rounded-full border border-white/20" style="background: conic-gradient(from 140deg, #14161b 0 33%, #2a2d34 0 66%, #c8ff3d 0)"></span>
+            <span class="h-7 w-7 rounded-full border border-white/10" style="background: linear-gradient(135deg, #c8ff3d, #19e3ff)"></span>
+          </span>
+          <span class="mt-5 block font-display text-base font-medium text-white">Обсидиан</span>
+          <span class="mt-1.5 block text-[13px] leading-relaxed text-white/50">Чёрный анодированный корпус, графитовые кейкапы и кислотный лайм в подсветке.</span>
+          <span class="mt-4 block font-mono text-[10px] uppercase tracking-[0.22em] text-lime/80">Lime / Cyan</span>
+        </button>
+        <!-- graphite -->
+        <button type="button" class="swatch group rounded-2xl border border-white/10 bg-white/[0.02] p-5 text-left" data-palette="graphite" aria-pressed="false">
+          <span class="flex items-center gap-2">
+            <span class="h-7 w-7 rounded-full border border-white/20" style="background: conic-gradient(from 140deg, #1c222d 0 33%, #7d838c 0 66%, #63e6ff 0)"></span>
+            <span class="h-7 w-7 rounded-full border border-white/10" style="background: linear-gradient(135deg, #6a5cff, #3ce8ff)"></span>
+          </span>
+          <span class="mt-5 block font-display text-base font-medium text-white">Графит</span>
+          <span class="mt-1.5 block text-[13px] leading-relaxed text-white/50">Серебристый алюминий, тёмно-синие кейкапы и ледяное неоновое свечение.</span>
+          <span class="mt-4 block font-mono text-[10px] uppercase tracking-[0.22em] text-ice/80">Violet / Ice</span>
+        </button>
+        <!-- bone -->
+        <button type="button" class="swatch group rounded-2xl border border-white/10 bg-white/[0.02] p-5 text-left" data-palette="bone" aria-pressed="false">
+          <span class="flex items-center gap-2">
+            <span class="h-7 w-7 rounded-full border border-white/20" style="background: conic-gradient(from 140deg, #e9e4d8 0 33%, #cfc8b8 0 66%, #ff7a3d 0)"></span>
+            <span class="h-7 w-7 rounded-full border border-white/10" style="background: linear-gradient(135deg, #ff7a3d, #ffd23d)"></span>
+          </span>
+          <span class="mt-5 block font-display text-base font-medium text-white">Кость</span>
+          <span class="mt-1.5 block text-[13px] leading-relaxed text-white/50">Тёплый анодированный корпус, кремовые кейкапы и янтарная подсветка.</span>
+          <span class="mt-4 block font-mono text-[10px] uppercase tracking-[0.22em] text-ember/80">Ember / Amber</span>
+        </button>
+      </div>
+
+      <div class="mt-5 flex items-center justify-between rounded-2xl border border-white/[0.07] bg-ink/50 px-5 py-4">
+        <div class="flex items-center gap-3">
+          <span class="h-2 w-2 rounded-full bg-lime"></span>
+          <span class="font-mono text-[10px] uppercase tracking-[0.22em] text-white/45">Активная расцветка</span>
+        </div>
+        <span id="palette-label" class="font-display text-sm font-medium text-white">Обсидиан</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== SOUND / FEEL ============================== -->
+<section id="sound" class="relative scroll-mt-20 overflow-hidden py-24 lg:py-32">
+  <div class="pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[820px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-ice/[0.05] blur-[150px]"></div>
+  <div class="relative mx-auto max-w-7xl px-6">
+    <div class="reveal mx-auto max-w-3xl text-center">
+      <p class="eyebrow">// 03 — Характер</p>
+      <h2 class="mt-4 font-display text-3xl font-semibold leading-[1.12] tracking-[-0.02em] text-white sm:text-4xl lg:text-[42px]">
+        Звук, который хочется<br class="hidden sm:block" /> набирать снова и снова.
+      </h2>
+      <p class="mx-auto mt-5 max-w-xl text-[15px] leading-relaxed text-white/55">
+        Пять слоёв гашения вибраций, латунная утяжеляющая пластина и смазанные с завода стабилизаторы. Каждое нажатие — короткий, плотный «тук» без дребезга.
+      </p>
+    </div>
+
+    <!-- эквалайзер-декорация -->
+    <div class="reveal mx-auto mt-14 flex h-28 max-w-2xl items-end justify-center gap-1.5 sm:gap-2" aria-hidden="true" id="eq">
+      <!-- столбики генерируются скриптом -->
+    </div>
+
+    <div class="reveal mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
+      <div class="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 text-center">
+        <p class="font-display text-2xl font-medium text-white">45 г</p>
+        <p class="mt-1.5 text-[13px] text-white/50">усилие линейного свитча</p>
+      </div>
+      <div class="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 text-center">
+        <p class="font-display text-2xl font-medium text-white">3.5 мм</p>
+        <p class="mt-1.5 text-[13px] text-white/50">полный ход с пружиной 62g</p>
+      </div>
+      <div class="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 text-center">
+        <p class="font-display text-2xl font-medium text-white">0.125 мс</p>
+        <p class="mt-1.5 text-[13px] text-white/50">задержка отклика при 8 кГц</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== PREORDER ============================== -->
+<section id="preorder" class="relative scroll-mt-20 border-t border-white/[0.06] py-24 lg:py-32">
+  <div class="pointer-events-none absolute left-[-10%] bottom-0 h-[380px] w-[380px] rounded-full bg-lime/[0.06] blur-[130px]"></div>
+  <div class="relative mx-auto grid max-w-7xl gap-12 px-6 lg:grid-cols-12 lg:items-center">
+    <div class="reveal lg:col-span-6">
+      <p class="eyebrow">// 04 — Предзаказ</p>
+      <h2 class="mt-4 font-display text-3xl font-semibold leading-[1.12] tracking-[-0.02em] text-white sm:text-4xl lg:text-[42px]">
+        Founders Edition.<br />Первая партия — 500 штук.
+      </h2>
+      <p class="mt-5 max-w-lg text-[15px] leading-relaxed text-white/55">
+        Каждая клавиатура собирается и тестируется вручную: смазка стабилизаторов, проверка каждого свитча, прошивка под твою раскладку и фирменный кейс в комплекте.
+      </p>
+
+      <ul class="mt-8 grid max-w-lg gap-3.5 sm:grid-cols-2">
+        <li class="flex items-start gap-3 text-sm text-white/70"><span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-lime/15 text-lime"><svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2 6.4 4.7 9 10 3.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Корпус: CNC-алюминий 6063</li>
+        <li class="flex items-start gap-3 text-sm text-white/70"><span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-lime/15 text-lime"><svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2 6.4 4.7 9 10 3.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>77 кейкапов PBT double-shot</li>
+        <li class="flex items-start gap-3 text-sm text-white/70"><span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-lime/15 text-lime"><svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2 6.4 4.7 9 10 3.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Свитчи в смазке на выбор</li>
+        <li class="flex items-start gap-3 text-sm text-white/70"><span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-lime/15 text-lime"><svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2 6.4 4.7 9 10 3.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Кастомная раскладка в VIA</li>
+        <li class="flex items-start gap-3 text-sm text-white/70"><span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-lime/15 text-lime"><svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2 6.4 4.7 9 10 3.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Кабель USB-C → USB-C, 1.8 м</li>
+        <li class="flex items-start gap-3 text-sm text-white/70"><span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-lime/15 text-lime"><svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2 6.4 4.7 9 10 3.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Гарантия 2 года</li>
+      </ul>
+    </div>
+
+    <div class="reveal lg:col-span-6">
+      <div class="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.055] to-white/[0.015] p-7 shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)] sm:p-9">
+        <div class="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-lime/10 blur-[80px]"></div>
+        <div class="relative flex items-center justify-between">
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-[0.24em] text-lime">Founders Edition</p>
+            <h3 class="mt-2 font-display text-2xl font-semibold text-white">TESSERA 60</h3>
+          </div>
+          <span class="rounded-full border border-lime/30 bg-lime/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-lime">−20%</span>
+        </div>
+
+        <div class="relative mt-8 flex items-end gap-3">
+          <span class="font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">19 900 ₽</span>
+          <span class="mb-1 text-base text-white/35 line-through">24 900 ₽</span>
+        </div>
+        <p class="relative mt-2 text-sm text-white/50">или 3 317 ₽ × 6 без переплаты</p>
+
+        <div class="relative mt-8 h-px bg-white/[0.08]"></div>
+
+        <div class="relative mt-6 space-y-3.5 font-mono text-[11px] uppercase tracking-[0.18em] text-white/50">
+          <div class="flex items-center justify-between"><span>Осталось мест</span><span class="text-white">147 / 500</span></div>
+          <div class="h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
+            <div class="h-full w-[70.6%] rounded-full bg-gradient-to-r from-lime to-ice"></div>
+          </div>
+          <div class="flex items-center justify-between"><span>Отправка</span><span class="text-white">Февраль 2027</span></div>
+        </div>
+
+        <button type="button" id="open-preorder" class="btn-primary relative mt-8 flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-4 text-[15px] font-bold">
+          Забронировать за 2 000 ₽
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <p class="relative mt-4 text-center text-xs leading-relaxed text-white/40">Предоплата возвращается в любой момент до отправки. Оплата остатка — после сборки и проверки.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============================== FOOTER ============================== -->
+<footer class="border-t border-white/[0.06] bg-ink">
+  <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 px-6 py-9 sm:flex-row">
+    <div class="flex items-center gap-3">
+      <span class="flex h-7 w-7 items-center justify-center rounded-md border border-white/15 bg-white/[0.03]">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3" stroke="#c8ff3d" stroke-width="1.4"/><path d="M5 5.5h6M8 5.5V11" stroke="#c8ff3d" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </span>
+      <span class="font-display text-xs font-semibold tracking-[0.22em] text-white/80">TESSERA<span class="ml-1 text-lime">60</span></span>
+    </div>
+    <p class="font-mono text-[10px] uppercase tracking-[0.22em] text-white/35">© 2026 TESSERA · Собрано вручную · Москва</p>
+    <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-white/25">3D model by unknown.fbx (CC BY)</p>
+    <div class="flex items-center gap-6 font-mono text-[10px] uppercase tracking-[0.22em] text-white/45">
+      <a href="#specs" class="transition-colors hover:text-white">Specs</a>
+      <a href="#preorder" class="transition-colors hover:text-white">Pre-order</a>
+      <a href="#top" class="transition-colors hover:text-white">Наверх ↑</a>
+    </div>
+  </div>
+</footer>
+
+<!-- ============================== MODAL ============================== -->
+<div id="preorder-modal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="absolute inset-0 bg-black/75 backdrop-blur-md" data-close-modal></div>
+  <div class="relative w-full max-w-md overflow-hidden rounded-3xl border border-white/10 bg-[#0c0e13] p-7 shadow-[0_50px_140px_-30px_rgba(0,0,0,1)] sm:p-8">
+    <div class="pointer-events-none absolute -right-20 -top-20 h-52 w-52 rounded-full bg-lime/10 blur-[70px]"></div>
+
+    <button type="button" class="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-white/55 transition-colors hover:border-white/25 hover:text-white" data-close-modal aria-label="Закрыть">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+
+    <form id="preorder-form" class="relative" novalidate>
+      <p class="font-mono text-[10px] uppercase tracking-[0.24em] text-lime">Бронирование · 2 000 ₽</p>
+      <h3 id="modal-title" class="mt-2.5 font-display text-2xl font-semibold text-white">Закрепить за собой</h3>
+      <p class="mt-2 text-sm leading-relaxed text-white/50">Оставь контакты — пришлём ссылку на оплату предоплаты и уточним свитчи с раскладкой.</p>
+
+      <div class="mt-6 space-y-4">
+        <label class="block">
+          <span class="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">Имя</span>
+          <input name="name" type="text" required autocomplete="name" placeholder="Как к тебе обращаться"
+            class="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white placeholder-white/25 outline-none transition-colors focus:border-lime/60" />
+        </label>
+        <label class="block">
+          <span class="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">Email или Telegram</span>
+          <input name="contact" type="text" required placeholder="@nickname или mail@example.com"
+            class="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white placeholder-white/25 outline-none transition-colors focus:border-lime/60" />
+        </label>
+        <label class="block">
+          <span class="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">Расцветка</span>
+          <select name="colorway" id="modal-colorway"
+            class="w-full appearance-none rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-lime/60">
+            <option value="obsidian" class="bg-[#0c0e13]">Обсидиан</option>
+            <option value="graphite" class="bg-[#0c0e13]">Графит</option>
+            <option value="bone" class="bg-[#0c0e13]">Кость</option>
+          </select>
+        </label>
+      </div>
+
+      <p id="form-error" class="mt-3 hidden text-sm text-ember">Заполни имя и контакт — иначе мы не сможем тебе ответить.</p>
+
+      <button type="submit" class="btn-primary mt-6 w-full rounded-2xl px-6 py-3.5 text-[15px] font-bold">Отправить заявку</button>
+      <p class="mt-3 text-center text-[11px] leading-relaxed text-white/35">Нажимая кнопку, ты соглашаешься на обработку контактных данных. Никакого спама — только по заказу.</p>
+    </form>
+
+    <div id="preorder-success" class="relative hidden py-4 text-center">
+      <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-lime/15 text-lime">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <h3 class="mt-5 font-display text-2xl font-semibold text-white">Заявка у нас</h3>
+      <p class="mx-auto mt-3 max-w-xs text-sm leading-relaxed text-white/55">Слот придержан на 24 часа. Ссылка на предоплату уже летит на указанный контакт.</p>
+      <button type="button" class="btn-ghost mt-7 rounded-full border border-white/15 px-6 py-2.5 text-sm font-semibold text-white/85" data-close-modal>Отлично</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== UI SCRIPT ============================== -->
+<script>
+(function () {
+  // ------ появление секций при скролле ------
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+  document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+
+  // ------ эквалайзер в секции «Характер» ------
+  var eq = document.getElementById('eq');
+  if (eq) {
+    var bars = 44;
+    for (var i = 0; i < bars; i++) {
+      var b = document.createElement('span');
+      var t = i / (bars - 1);
+      var bell = Math.pow(Math.sin(Math.PI * t), 1.4);
+      var h = 14 + Math.round((Math.sin(i * 1.7) * 0.5 + 0.5) * 50 * bell + 10 * bell);
+      b.className = 'eq-bar block w-1 rounded-full sm:w-1.5';
+      b.style.height = h + '%';
+      b.style.background = 'linear-gradient(to top, rgba(95,227,255,0.25), rgba(200,255,61,' + (0.45 + 0.5 * bell).toFixed(2) + '))';
+      b.style.animation = 'eq-bounce ' + (1.1 + (i % 7) * 0.13).toFixed(2) + 's ease-in-out ' + (i * 0.045).toFixed(2) + 's infinite alternate';
+      eq.appendChild(b);
+    }
+    var st = document.createElement('style');
+    st.textContent = '@keyframes eq-bounce{from{transform:scaleY(0.55);transform-origin:bottom;opacity:.55}to{transform:scaleY(1);transform-origin:bottom;opacity:1}}';
+    document.head.appendChild(st);
+  }
+
+  // ------ параллакс фоновой сетки hero ------
+  var gridBg = document.querySelector('#hero .grid-bg');
+  var parallaxTicking = false;
+  function updateParallax() {
+    parallaxTicking = false;
+    if (!gridBg) return;
+    var y = window.scrollY || window.pageYOffset || 0;
+    var shift = Math.max(-180, Math.min(180, y * 0.22));
+    gridBg.style.transform = 'translate3d(0,' + shift.toFixed(1) + 'px,0)';
+  }
+  window.addEventListener('scroll', function () {
+    if (!parallaxTicking) {
+      parallaxTicking = true;
+      requestAnimationFrame(updateParallax);
+    }
+  }, { passive: true });
+  updateParallax();
+
+  // ------ spotlight-свечение границ карточек характеристик ------
+  document.querySelectorAll('.spotlight').forEach(function (card) {
+    card.addEventListener('pointermove', function (e) {
+      var r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', (e.clientX - r.left).toFixed(0) + 'px');
+      card.style.setProperty('--my', (e.clientY - r.top).toFixed(0) + 'px');
+    });
+    card.addEventListener('pointerleave', function () {
+      card.style.removeProperty('--mx');
+      card.style.removeProperty('--my');
+    });
+  });
+
+  // ------ выбор расцветки ------
+  var paletteNames = { obsidian: 'Обсидиан', graphite: 'Графит', bone: 'Кость' };
+  var paletteLabel = document.getElementById('palette-label');
+  var modalColorway = document.getElementById('modal-colorway');
+  document.querySelectorAll('[data-palette]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var name = btn.getAttribute('data-palette');
+      document.querySelectorAll('[data-palette]').forEach(function (b) {
+        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+      });
+      if (paletteLabel) paletteLabel.textContent = paletteNames[name] || name;
+      if (modalColorway) modalColorway.value = name;
+      window.__pendingPalette = name;
+      window.setKeyboardPalette && window.setKeyboardPalette(name);
+    });
+  });
+
+  // ------ модалка предзаказа ------
+  var modal = document.getElementById('preorder-modal');
+  var form = document.getElementById('preorder-form');
+  var success = document.getElementById('preorder-success');
+  var error = document.getElementById('form-error');
+
+  function openModal() {
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.body.classList.add('modal-open');
+    if (form && success) { form.classList.remove('hidden'); success.classList.add('hidden'); }
+    if (error) error.classList.add('hidden');
+    var first = form && form.querySelector('input');
+    if (first) setTimeout(function () { first.focus(); }, 60);
+  }
+  function closeModal() {
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    document.body.classList.remove('modal-open');
+  }
+
+  document.querySelectorAll('#open-preorder, [data-open-preorder]').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      openModal();
+    });
+  });
+  document.querySelectorAll('[data-close-modal]').forEach(function (b) {
+    b.addEventListener('click', closeModal);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) closeModal();
+  });
+
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = form.elements.name.value.trim();
+      var contact = form.elements.contact.value.trim();
+      if (name.length < 2 || contact.length < 3) {
+        if (error) error.classList.remove('hidden');
+        return;
+      }
+      if (error) error.classList.add('hidden');
+      form.classList.add('hidden');
+      if (success) success.classList.remove('hidden');
+    });
+  }
+})();
+</script>
+
+<!-- ============================== 3D-СЦЕНА ============================== -->
+<script type="module" src="./main.js"></script>
+
+</body>
+</html>
